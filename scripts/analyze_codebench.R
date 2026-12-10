@@ -9,20 +9,6 @@ score_agreement <- function(data) {
     max_absolute_difference = max(discrepancy))
 }
 
-complete_pairs <- function(matched) {
-  complete <- complete.cases(matched[c("grade", "correct", "total")])
-  matched[!matched$pair_id %in% matched$pair_id[!complete], , drop = FALSE]
-}
-
-check_pairs <- function(matched, pairs, ratio_limit, gap_limit) {
-  effort_ratio <- with(pairs, pmax(low_active_bins, high_active_bins) /
-                         pmin(low_active_bins, high_active_bins))
-  stopifnot(nrow(matched) == 2L * nrow(pairs), !anyDuplicated(pairs$pair_id),
-            !anyDuplicated(matched[c("assignment_key", "student_key")]),
-            all(effort_ratio <= ratio_limit + 1e-12), all(pairs$late_gap_10 >= 10 * gap_limit - 1e-11))
-  effort_ratio
-}
-
 csv_md5 <- function(path) {
   normalized <- tempfile(fileext = ".csv")
   on.exit(unlink(normalized))
@@ -39,9 +25,9 @@ output <- if (length(args) >= 2L) args[2L] else "results/codebench_2017_2"
 
 data <- read_codebench(input)
 match_result <- match_codebench(data)
-matched <- complete_pairs(match_result$matched)
+matched <- complete_codebench_pairs(match_result$matched)
 pairs <- pair_codebench(matched)
-effort_ratio <- check_pairs(matched, pairs, 1.20, 0.20)
+effort_ratio <- check_codebench_pairs(matched, pairs, 1.20, 0.20)
 models <- fit_codebench(matched, pairs)
 stopifnot(nobs(models$linear) == nrow(pairs),
           nobs(models$binomial) + sum(models$boundary$records) == nrow(matched))
@@ -122,9 +108,9 @@ specifications <- data.frame(ratio = c(1.00, 1.10, 1.20, 1.30, 1.20, 1.20),
 sensitivity <- do.call(rbind, lapply(seq_len(nrow(specifications)), function(i) {
   spec <- specifications[i, ]
   alternative <- match_codebench(data, spec$ratio, spec$gap)
-  cohort <- complete_pairs(alternative$matched)
+  cohort <- complete_codebench_pairs(alternative$matched)
   cohort_pairs <- pair_codebench(cohort)
-  check_pairs(cohort, cohort_pairs, spec$ratio, spec$gap)
+  check_codebench_pairs(cohort, cohort_pairs, spec$ratio, spec$gap)
   fit <- fit_codebench(cohort, cohort_pairs)
   out <- fit$effects[c(1L, 4L), c("outcome", "estimate", "lower", "upper")]
   data.frame(effort_ratio_max = spec$ratio, late_share_gap_min = spec$gap,

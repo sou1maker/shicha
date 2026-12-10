@@ -17,6 +17,15 @@ pair_codebench <- function(matched) {
   )
 }
 
+check_codebench_pairs <- function(matched, pairs, ratio_limit, gap_limit) {
+  effort_ratio <- with(pairs, pmax(low_active_bins, high_active_bins) /
+                         pmin(low_active_bins, high_active_bins))
+  stopifnot(nrow(matched) == 2L * nrow(pairs), !anyDuplicated(pairs$pair_id),
+            !anyDuplicated(matched[c("assignment_key", "student_key")]),
+            all(effort_ratio <= ratio_limit + 1e-12), all(pairs$late_gap_10 >= 10 * gap_limit - 1e-11))
+  effort_ratio
+}
+
 cluster_meat <- function(score, key) {
   crossprod(rowsum(score, key, reorder = FALSE))
 }
@@ -32,6 +41,11 @@ dyadic_meat <- function(score, pairs, by_assignment = FALSE) {
   }
   # A score cross-product is counted twice when the two pairs share both students.
   cluster_meat(rbind(score, score), c(left, right)) - cluster_meat(score, dyad)
+}
+
+crossed_pair_meat <- function(score, pairs, student_meat = dyadic_meat(score, pairs)) {
+  student_meat + cluster_meat(score, pairs$assignment_key) -
+    dyadic_meat(score, pairs, by_assignment = TRUE)
 }
 
 wald_interval <- function(estimate, variance, df) {
@@ -61,8 +75,7 @@ fit_codebench <- function(matched, pairs) {
   linear_scores <- linear_design * residuals(linear)
   linear_bread <- solve(crossprod(linear_design))
   student_meat <- dyadic_meat(linear_scores, pairs)
-  crossed_meat <- student_meat + cluster_meat(linear_scores, pairs$assignment_key) -
-    dyadic_meat(linear_scores, pairs, by_assignment = TRUE)
+  crossed_meat <- crossed_pair_meat(linear_scores, pairs, student_meat)
   linear_gradient <- linear_bread[, "late_gap_10"]
   linear_variance <- function(meat) drop(crossprod(linear_gradient, meat %*% linear_gradient))
   linear_slope <- unname(coef(linear)["late_gap_10"])

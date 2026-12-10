@@ -1,4 +1,4 @@
-# Build a student-by-assignment table from the public CodeBench 2017-2 archive.
+# Build a student-by-assignment table from one public CodeBench semester archive.
 # Use UTC as a fixed clock for arithmetic on timestamps with no recorded offset.
 
 read_value <- function(lines, field) {
@@ -39,22 +39,47 @@ remove_extraction <- function(scratch, parent) {
   }
 }
 
-extract_logs <- function(archive, scratch_parent) {
+extract_logs <- function(archive, scratch_parent, semester) {
   tar <- unname(Sys.which("tar"))
   if (!nzchar(tar)) stop("tar is required to read the CodeBench archive.", call. = FALSE)
-  members <- system2(tar, c("-tvf", shQuote(archive)), stdout = TRUE)
-  if (!is.null(attr(members, "status"))) stop("Unable to list the archive.", call. = FALSE)
+
+  list_members <- function(select, verbose = TRUE) {
+    mode <- if (verbose) "-tvf" else "-tf"
+    members <- system2(tar, c(mode, shQuote(archive), select), stdout = TRUE)
+    if (!is.null(attr(members, "status"))) stop("Unable to list the archive.", call. = FALSE)
+    members
+  }
 
   # Accept just regular files at the documented paths. Private profiles,
   # .py submissions, links, and paths with traversal segments stay outside.
   path_pattern <- paste0(
-    "(\\./)?([A-Za-z0-9_-]+/)*2017-2/[0-9]+/",
+    "(\\./)?([A-Za-z0-9_-]+/)*", semester, "/[0-9]+/",
     "(assessments/[0-9]+\\.data|users/[0-9]+/",
     "(grades/[0-9]+\\.log|codemirror/[0-9]+_[0-9]+\\.log))"
   )
   pattern <- paste0("^-.*[[:space:]](", path_pattern, ")$")
+  tar_version <- system2(tar, "--version", stdout = TRUE, stderr = TRUE)
+  selection <- character()
+  if (any(grepl("bsdtar", tar_version, fixed = TRUE))) {
+    # Three globs avoid comparing every archive member to tens of thousands of
+    # individual patterns. Check the entire selection before using it to extract.
+    prefix <- paste0("--include=*", semester, "/[0-9]*/")
+    selection <- shQuote(paste0(prefix, c("assessments/[0-9]*.data",
+                                        "users/[0-9]*/grades/[0-9]*.log",
+                                        "users/[0-9]*/codemirror/[0-9]*_[0-9]*.log")))
+  }
+  members <- list_members(selection)
   entries <- grep(pattern, members, value = TRUE, useBytes = TRUE)
-  if (length(entries) == 0L) stop("No supported logs found for 2017-2.", call. = FALSE)
+  if (length(selection)) {
+    filenames <- list_members(selection, verbose = FALSE)
+    if (!length(entries) || !identical(filenames, sub(pattern, "\\1", entries, useBytes = TRUE))) {
+      selection <- character()
+      entries <- grep(pattern, list_members(selection), value = TRUE, useBytes = TRUE)
+    }
+  }
+  if (length(entries) == 0L) {
+    stop(sprintf("No supported logs found for %s.", semester), call. = FALSE)
+  }
   paths <- sub(pattern, "\\1", entries, useBytes = TRUE)
   if (anyDuplicated(paths)) stop("Duplicate member paths in the archive.", call. = FALSE)
 
@@ -62,10 +87,13 @@ extract_logs <- function(archive, scratch_parent) {
   if (!dir.create(scratch)) stop("Cannot create scratch directory.", call. = FALSE)
 
   tryCatch({
-    manifest <- file.path(scratch, "selected-members.txt")
-    writeLines(paths, manifest)
+    if (!length(selection)) {
+      manifest <- file.path(scratch, "selected-members.txt")
+      writeLines(paths, manifest)
+      selection <- c("-T", shQuote(manifest))
+    }
     status <- system2(tar, c(
-      "-xf", shQuote(archive), "-C", shQuote(scratch), "-T", shQuote(manifest)
+      "-xf", shQuote(archive), "-C", shQuote(scratch), selection
     ))
     if (status != 0L || !all(file.exists(file.path(scratch, paths)))) {
       stop("Unable to extract the selected regular files.", call. = FALSE)
@@ -77,14 +105,18 @@ extract_logs <- function(archive, scratch_parent) {
   list(scratch = scratch, paths = paths)
 }
 
-prepare <- function(archive, output, scratch_parent) {
+prepare <- function(archive, output, scratch_parent, semester) {
+  if (!grepl("^[0-9]{4}-[12]$", semester)) {
+    stop("Semester must be a year followed by -1 or -2.", call. = FALSE)
+  }
   archive <- normalizePath(archive, winslash = "/", mustWork = TRUE)
   if (!dir.exists(scratch_parent)) stop("Scratch parent does not exist.", call. = FALSE)
-  extracted <- extract_logs(archive, scratch_parent)
+  extracted <- extract_logs(archive, scratch_parent, semester)
   on.exit(remove_extraction(extracted$scratch, scratch_parent), add = TRUE)
 
   path <- extracted$paths
-  parts <- strsplit(sub("^.*?2017-2/", "", path, perl = TRUE), "/", fixed = TRUE)
+  prefix <- paste0("^(?:\\./)?(?:[A-Za-z0-9_-]+/)*?", semester, "/")
+  parts <- strsplit(sub(prefix, "", path, perl = TRUE), "/", fixed = TRUE)
   class <- vapply(parts, "[", character(1), 1L)
   assessment_idx <- which(vapply(parts, "[", character(1), 2L) == "assessments")
   grade_idx <- which(vapply(parts, "[", character(1), 4L) == "grades")
@@ -155,20 +187,23 @@ prepare <- function(archive, output, scratch_parent) {
   result$class_id <- sprintf("C%02d", match(result$class_key, unique(result$class_key)))
   result$assignment_id <- sprintf("A%03d", match(result$assignment_key, unique(result$assignment_key)))
   result$student_id <- sprintf("S%03d", match(result$student_key, unique(result$student_key)))
-  result$semester <- "2017-2"
+  result$semester <- semester
   result <- result[c("semester", "class_id", "assignment_id", "student_id",
                      "active_bins", "late_bins", "late_share", "active_days",
                      "grade", "correct", "total", "incorrect", "blank")]
   out_parent <- dirname(output)
   if (!dir.exists(out_parent)) dir.create(out_parent, recursive = TRUE)
   write.csv(result, output, row.names = FALSE, na = "")
-  cat(sprintf("Wrote %d rows, %d assignments, %d students.\n",
-              nrow(result), length(unique(result$assignment_id)), length(unique(result$student_id))))
+  cat(sprintf("%s: wrote %d rows, %d assignments, %d students.\n",
+              semester, nrow(result), length(unique(result$assignment_id)),
+              length(unique(result$student_id))))
 }
 
 args <- commandArgs(trailingOnly = TRUE)
-if (!length(args) %in% c(2L, 3L)) {
-  stop("Usage: Rscript scripts/prepare_codebench.R ARCHIVE OUTPUT_CSV [SCRATCH_PARENT]",
+if (!length(args) %in% 2L:4L) {
+  stop("Usage: Rscript scripts/prepare_codebench.R ARCHIVE OUTPUT_CSV [SCRATCH_PARENT] [SEMESTER]",
        call. = FALSE)
 }
-prepare(args[1L], args[2L], if (length(args) == 3L) args[3L] else tempdir())
+scratch_parent <- if (length(args) >= 3L) args[3L] else tempdir()
+semester <- if (length(args) == 4L) args[4L] else "2017-2"
+prepare(args[1L], args[2L], scratch_parent, semester)

@@ -40,7 +40,7 @@ read_codebench <- function(path) {
   data
 }
 
-assignment_candidates <- function(data, rows, effort_ratio, min_share_gap) {
+assignment_candidates <- function(data, rows, effort_ratio, min_share_gap, contrast) {
   # Order by the exposure first so every candidate points from low to high.
   rows <- rows[order(data$late_share[rows], data$student_key[rows], method = "radix")]
   if (length(rows) < 2L) {
@@ -55,6 +55,9 @@ assignment_candidates <- function(data, rows, effort_ratio, min_share_gap) {
   gap <- data$late_share[high] - data$late_share[low]
   tolerance <- 1e-12
   keep <- ratio <= effort_ratio + tolerance & gap >= min_share_gap - tolerance
+  if (contrast == "concentrated_dispersed") {
+    keep <- keep & data$timing_group[low] == "dispersed" & data$timing_group[high] == "concentrated"
+  }
   data.frame(low = low[keep], high = high[keep], ratio = ratio[keep], gap = gap[keep])
 }
 
@@ -110,7 +113,9 @@ assignment_support <- function(data, rows, candidates, selected) {
   )
 }
 
-match_codebench <- function(data, effort_ratio = 1.20, min_share_gap = .20) {
+match_codebench <- function(data, effort_ratio = 1.20, min_share_gap = .20,
+                            contrast = c("continuous", "concentrated_dispersed")) {
+  contrast <- match.arg(contrast)
   if (length(effort_ratio) != 1L || !is.finite(effort_ratio) || effort_ratio < 1 ||
       length(min_share_gap) != 1L || !is.finite(min_share_gap) ||
       min_share_gap <= 0 || min_share_gap > 1) {
@@ -120,7 +125,7 @@ match_codebench <- function(data, effort_ratio = 1.20, min_share_gap = .20) {
   assignments <- split(seq_len(nrow(data)), data$assignment_key)
   assignments <- assignments[sort(names(assignments), method = "radix")]
   by_assignment <- lapply(assignments, function(rows) {
-    candidates <- assignment_candidates(data, rows, effort_ratio, min_share_gap)
+    candidates <- assignment_candidates(data, rows, effort_ratio, min_share_gap, contrast)
     selected <- select_assignment_pairs(data, candidates)
     list(selected = selected, supported = unique(c(candidates$low, candidates$high)),
          support = assignment_support(data, rows, candidates, selected))
@@ -149,4 +154,9 @@ match_codebench <- function(data, effort_ratio = 1.20, min_share_gap = .20) {
     row.names = NULL
   )
   list(matched = matched, support = support, flow = flow)
+}
+
+complete_codebench_pairs <- function(matched) {
+  complete <- complete.cases(matched[c("grade", "correct", "total")])
+  matched[!matched$pair_id %in% matched$pair_id[!complete], , drop = FALSE]
 }

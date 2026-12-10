@@ -34,6 +34,26 @@ Rscript scripts/prepare_codebench.R build/cb_dataset_2017_2_v1.81.tar.gz build/c
 | `grade` | 评分日志中的最终作业总分，取值 0–10。 |
 | `correct`、`total`、`incorrect`、`blank` | 做对题数、总题数、错误题数和空白题数。缺失字段在 CSV 中留空，正式二项分析用 `total - correct` 作未做对题数。 |
 
+### 补充学期｜2017-1、2018-1、2018-2
+
+补充分析选择与 2017-2 相邻的 2017-1 和 2018-1，以及下一学年的第二学期 2018-2。各学期使用同一 1.81 版、同一 R 预处理和相同的配对阈值。学生键按学期和班级区分。仓库随附的是重新编号后的学生作业汇总表。[CodeBench 1.81 目录](https://codebench.icomp.ufam.edu.br/dataset/) · [实际纳入量](../results/codebench_supplement/semester_coverage.csv)
+
+| 学期 | 官方原始包 | 下载包的 SHA-256 |
+| --- | --- | --- |
+| 2017-1 | [1.81 下载](https://codebench.icomp.ufam.edu.br/dataset/files/cb_dataset_2017_1_v1.81.tar.gz) | `CF8A9233B6464F688C9781B95930D7DF4D19F47327DAB1AEDBA6BA55D4337D63` |
+| 2017-2 | [1.81 下载](https://codebench.icomp.ufam.edu.br/dataset/files/cb_dataset_2017_2_v1.81.tar.gz) | `545EEF0E7B04820D127BDAC3B5EDFD9FDA16CBB4617DB6F07C495BD30E5CACBA` |
+| 2018-1 | [1.81 下载](https://codebench.icomp.ufam.edu.br/dataset/files/cb_dataset_2018_1_v1.81.tar.gz) | `6141ECAD9E93B58C981A0E47397811AAE946F00B0B3DD9D2173D861280506790` |
+| 2018-2 | [1.81 下载](https://codebench.icomp.ufam.edu.br/dataset/files/cb_dataset_2018_2_v1.81.tar.gz) | `AA358355A2189A7D5D658C8A8E602D60CF83E0C85CCD9B04DDA6154715630ABE` |
+
+原始包可放在 `build/codebench-archives/`。下面从下载后的原始包重新生成三个补充学期的 CSV。第四个参数指定文件夹中使用的学期标签，省略时仍按原口径处理 2017-2。
+
+```text
+Rscript scripts/prepare_codebench.R build/codebench-archives/cb_dataset_2017_1_v1.81.tar.gz data/codebench_2017_1.csv build 2017-1
+Rscript scripts/prepare_codebench.R build/codebench-archives/cb_dataset_2018_1_v1.81.tar.gz data/codebench_2018_1.csv build 2018-1
+Rscript scripts/prepare_codebench.R build/codebench-archives/cb_dataset_2018_2_v1.81.tar.gz data/codebench_2018_2.csv build 2018-2
+```
+
+使用随附的四个 CSV 运行补充分析只需 `Rscript scripts/supplement_codebench.R`。
 
 ## 另外查过的数据
 
