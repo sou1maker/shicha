@@ -16,6 +16,32 @@
 
 本组用 R 完成数据清洗、建模、检验、诊断和支撑统计结论的图表。额外示意图、流程图与汇报补充图可用 Python。[AGENTS.md](./AGENTS.md)说明课内方法和协作方式。
 
+## 运行环境
+
+克隆后从仓库根目录运行。R 与 Python 各用独立的项目依赖环境。R 和 Python 解释器应先安装在本机，换电脑时使用团队记录的解释器版本。
+
+### R 用 `renv`
+
+仓库已提供 `renv.lock`。安装 R 4.6.1 后，从仓库根目录恢复环境并运行分析。
+
+```sh
+Rscript -e 'renv::restore(prompt = FALSE)'
+Rscript scripts/analyze_codebench.R
+```
+
+新增或更新包后，跑通项目代码，再执行 `renv::snapshot()` 更新锁文件。提交 `renv.lock`、`.Rprofile`、`renv/activate.R`、`renv/settings.json` 和自动生成的 `renv/.gitignore`。项目本地包库 `renv/library/` 由各自电脑生成。运行 R 脚本时从仓库根目录使用普通 `Rscript`，使 `.Rprofile` 能加载项目环境。[renv 官方说明](https://rstudio.github.io/renv/articles/renv.html)
+
+### Python 用 `.venv`
+
+在 Windows PowerShell 中创建项目环境，并直接使用其中的 Python 执行展示脚本或安装依赖。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe --version
+```
+
+macOS 或 Linux 用 `python3 -m venv .venv` 创建，之后用 `./.venv/bin/python`。如果仓库已有 `requirements.txt`，用环境内的 Python 执行 `-m pip install -r requirements.txt`。新增 Python 脚本如果依赖第三方包，随脚本提交实际使用的依赖版本。每台电脑自行创建 `.venv`，Git 会忽略该目录。[Python venv 官方说明](https://docs.python.org/3/library/venv.html)
+
 ## 文件入口
 
 - [最初的小组项目大纲](./docs/原始项目大纲.md)保留仓库初次建组时的设计。
