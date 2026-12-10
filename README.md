@@ -20,6 +20,7 @@
 
 - [最初的小组项目大纲](./docs/原始项目大纲.md)保留仓库初次建组时的设计。
 - [数据来源与重建](./data/README.md)列出 CodeBench 主数据和曾查过的替代数据。[项目交接](./项目交接.md)记录各批完成情况。
+- [R 分析入口](./scripts/analyze_codebench.R)从附带的 CSV 完成配对、拟合和诊断。[已核验的样本流转](./results/codebench_2017_2/sample_flow.csv)和[模型结果](./results/codebench_2017_2/effects.csv)可直接查看，复现命令和解释见[项目交接](./项目交接.md)。
 
 ## 1. 研究问题
 
