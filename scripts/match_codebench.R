@@ -1,3 +1,8 @@
+timing_groups <- function(data, concentrated_min = .80, dispersed_max = .50) {
+  with(data, ifelse(late_share >= concentrated_min, "concentrated",
+                    ifelse(late_share <= dispersed_max & active_days >= 2, "dispersed", "other")))
+}
+
 read_codebench <- function(path) {
   key_fields <- c("semester", "class_id", "assignment_id", "student_id")
   count_fields <- c("active_bins", "late_bins", "active_days", "correct", "total")
@@ -33,10 +38,7 @@ read_codebench <- function(path) {
 
   data$assignment_key <- with(data, paste(semester, class_id, assignment_id, sep = "/"))
   data$student_key <- with(data, paste(semester, class_id, student_id, sep = "/"))
-  data$timing_group <- with(data, ifelse(
-    late_share >= 0.8, "concentrated",
-    ifelse(late_share <= 0.5 & active_days >= 2, "dispersed", "other")
-  ))
+  data$timing_group <- timing_groups(data)
   data
 }
 

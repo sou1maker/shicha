@@ -21,7 +21,7 @@ Rscript -e "options(timeout=max(600, getOption('timeout'))); dir.create('build',
 Rscript scripts/prepare_codebench.R build/cb_dataset_2017_2_v1.81.tar.gz build/codebench_2017_2.csv build
 ```
 
-正式分析使用作业开放至截止期间的编辑事件。一个 5 分钟时段有实际编辑就记一次，以有编辑的时段数作为投入代理。最后 24 小时占比衡量集中程度。分散组仅用于展示，可按至少两天有编辑且最后 24 小时占比至多 50% 描述，集中组可按最后 24 小时占比至少 80% 描述。主要比较保留连续占比，并报告同份作业内有多少投入重叠和可配对记录。
+正式分析使用作业开放至截止期间的编辑事件。一个 5 分钟时段有实际编辑就记一次。时段数反映平台活跃量，不能直接乘 5 当作学习分钟数。截止前 24 小时的活跃时段占比衡量临近截止的集中程度。至少两个自然日有编辑且占比至多 50% 的记录归为分散组，占比至少 80% 的归为集中组。两组用于指示变量回归和直接配对。其余记录保留在连续占比分析的候选池中。
 
 成绩是评分记录中的整份作业最终总分，满分 10 分。二项模型用做对题数和其余题数，空白题算未做对。若评分日志的题数缺失，CSV 留空，由二项模型另行报告排除数量。若日志的已知正确题数超过总题数，脚本会报错，需核对对应原始记录。组内交接使用汇总 CSV、R 脚本和官方入口。原始代码、逐键日志与学生背景字段由官方归档提供。
 
@@ -53,7 +53,19 @@ Rscript scripts/prepare_codebench.R build/codebench-archives/cb_dataset_2018_1_v
 Rscript scripts/prepare_codebench.R build/codebench-archives/cb_dataset_2018_2_v1.81.tar.gz data/codebench_2018_2.csv build 2018-2
 ```
 
-使用随附的四个 CSV 运行补充分析只需 `Rscript scripts/supplement_codebench.R`。
+运行 `Rscript scripts/supplement_codebench.R` 重建四学期连续占比模型和两组直接配对。运行 `Rscript scripts/compare_timing.R` 重建[分组统计](../results/codebench_timing/group_summary.csv)、[同样本回归](../results/codebench_timing/score_models.csv)、[配对检查](../results/codebench_timing/paired_checks.csv)、[分组阈值检查](../results/codebench_timing/timing_cutoffs.csv)和分差图。
+
+### 四学期比较口径
+
+| 样本 | 集中组记录 | 分散组记录 | 纳入条件 |
+| --- | ---: | ---: | --- |
+| 两组全体 | 689 | 6,999 | 10,086 条中有 7,688 条满足任一分组条件。 |
+| 两组共同出现的作业 | 658 | 2,879 | 限同一学期、班级和作业编号下两组均有记录的 161 份作业。三步回归固定这 3,537 条。 |
+| 两组直接配对 | 299 | 299 | 在同一作业中只找另一组的对照，活跃时段数之比不超过 1.20，取较多者除以较少者。 |
+
+连续占比分析从全部 10,086 条重新配对，要求占比至少相差 20 个百分点，保留 1,102 对。两种方案中的配对编号分别生成。核对同一对时要比对学期、班级、作业与两名学生的键。
+
+四学期分析表中，做对、做错与空白题数之和均等于各自记录的总题数。同一作业编号下仍有个别记录的总题数不同。直接配对有 2 对，连续配对有 9 对出现这种情况。主分析沿用日志中的实际总题数，另保留题数相同的原配对复算总分结果。作业编号相同只能确认所属作业，无法据此确认每人实际作答的题目完全一致。
 
 ## 另外查过的数据
 
